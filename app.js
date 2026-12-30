@@ -5,6 +5,8 @@ import * as pdfjs from './vendor/pdf.min.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
 
+import { makeWorkbook, detectRelations, describeRelations } from './export-xlsx.js';
+
 /* ---------------- إعدادات ---------------- */
 const LS = 'jadawil.settings.v1';
 const DEFAULTS = {
@@ -786,6 +788,15 @@ function runQuality(silentIfClean) {
   }
   if (a.absent) lines.push(`<li><span class="ok">${a.absent} خانة غياب (غ)</span> — متسجّلة.</li>`);
 
+  // كشف أعمدة المعادلات من البيانات نفسها
+  try {
+    const rels = detectRelations(sh.columns, sh.rows);
+    sh.relations = rels;
+    describeRelations(sh.columns, rels).forEach(d => {
+      lines.push(`<li><span class="ok">معادلة: ${d.text}</span> — الخلية دي هتتكتب معادلة في الإكسل، وأي تعديل في الأعمدة بتاعتها هيحدّثها.</li>`);
+    });
+  } catch (e) { /* لو حصل خطأ منكملش عادي */ }
+
   const counts = [];
   if (a.missing.length) counts.push(`ناقصة ${a.missing.length}`);
   if (a.dup.length) counts.push(`مكرّرة ${a.dup.length}`);
@@ -847,34 +858,8 @@ $('#btnSort').onclick = () => {
 
 /* ---------------- إكسل ---------------- */
 $('#btnXlsx').onclick = () => {
-  const wb = XLSX.utils.book_new();
-  wb.Workbook = { Views: [{ RTL: true }] };
-  const used = new Set();
-  state.sheets.forEach((sh, idx) => {
-    const aoa = [sh.columns.slice()];
-    sh.rows.forEach(r => {
-      aoa.push(r.map(c => {
-        const v = String(c ?? '');
-        if (S.num && v.trim() !== '' && isNumericish(v)) {
-          const n = num(v);
-          if (Number.isFinite(n)) return n;
-        }
-        return v;
-      }));
-    });
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    const widths = sh.columns.map((h, c) => {
-      const lens = [String(h).length * 1.3, ...sh.rows.slice(0, 200).map(r => String(r[c] ?? '').length)];
-      return { wch: Math.min(42, Math.max(7, Math.ceil(Math.max(...lens)) + 2)) };
-    });
-    ws['!cols'] = widths;
-    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(1, aoa.length - 1), c: sh.columns.length - 1 } }) };
-    let name = (sh.name || `ورقة${idx + 1}`).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 28).trim() || `ورقة${idx + 1}`;
-    let k = 2; const base = name;
-    while (used.has(name)) name = `${base.slice(0, 25)} ${k++}`;
-    used.add(name);
-    XLSX.utils.book_append_sheet(wb, ws, name);
-  });
+  state.sheets.forEach(sh => { delete sh.relations; });
+  const wb = makeWorkbook(XLSX, state.sheets);
   const totalRows = state.sheets.reduce((n, s) => n + s.rows.length, 0);
   XLSX.writeFile(wb, `جدول-${todayStamp()}-${totalRows}صف.xlsx`, { compression: true });
 };

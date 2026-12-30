@@ -1,6 +1,6 @@
 /* يخزّن ملفات التطبيق عشان يفتح من غير نت. قراءة صورة جديدة محتاجة نت (الموديل على جوجل). */
-const CACHE = 'jadawil-v3';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+const CACHE = 'jadawil-v4';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'export-xlsx.js', 'manifest.webmanifest',
   'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/xlsx.full.min.js',
   'icon-192.png', 'icon-512.png'];
 
